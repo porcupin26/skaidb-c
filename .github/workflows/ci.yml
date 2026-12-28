@@ -1,6 +1,7 @@
 # CI: build libskaidb from the pinned skaidb-rust tag, compile the examples
 # and the smoke tests with -Wall -Wextra -Werror through CMake, then run the
-# tests against the matching skaidb server release.
+# tests against the matching skaidb server release (the newest one when the
+# matching build is no longer published).
 name: CI
 
 on:
@@ -28,13 +29,23 @@ jobs:
           cmake -S . -B build -DSKAIDB_PREBUILT="$PWD/dist" \
             -DCMAKE_C_FLAGS="-Wall -Wextra -Werror" -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror"
           cmake --build build
-      - name: Start a skaidb server of the same version
+      - name: Start a skaidb server (same version, or the newest)
         run: |
           set -euo pipefail
           ver=$(tr -d '[:space:]' < SKAIDB_VERSION)
           # Server builds are published at repo.dsys.org (see the skaidb
           # INSTALL guide); the tarball unpacks to skaidb-<ver>/skaidb.
-          curl -fsSL "https://repo.dsys.org/dl/skaidb/$ver/skaidb-$ver-linux-x86_64.tar.gz" -o server.tgz
+          # Only recent versions stay published: when the pinned one is gone
+          # (404), test against the newest server instead.
+          base=https://repo.dsys.org/dl/skaidb
+          code=$(curl -sSL -o server.tgz -w '%{http_code}' "$base/$ver/skaidb-$ver-linux-x86_64.tar.gz")
+          if [ "$code" = 404 ]; then
+            name=$(curl -fsSL "$base/latest/SHA256SUMS" | grep -oE 'skaidb-[0-9.]+-linux-x86_64\.tar\.gz')
+            echo "::notice::server $ver is no longer published, testing against $name"
+            curl -fsSL "$base/latest/$name" -o server.tgz
+          elif [ "$code" != 200 ]; then
+            echo "::error::download of server $ver failed: HTTP $code"; exit 1
+          fi
           mkdir -p server && tar xzf server.tgz -C server --strip-components=1
           mkdir -p "$RUNNER_TEMP/skaidb-data"
           cat > "$RUNNER_TEMP/skaidb.toml" <<CFG
