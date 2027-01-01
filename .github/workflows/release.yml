@@ -87,7 +87,7 @@ jobs:
             echo
             echo "Prebuilt \`libskaidb\` for the targets below: unpack, then build against \`include/\` and \`lib/libskaidb.a\` (\`-lpthread -ldl -lm\`) or \`find_package(skaidb)\` with \`CMAKE_PREFIX_PATH\` at the unpacked tree. Built from skaidb-rust tag \`$tag\`."
           } > notes.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: ${{ github.event.inputs.tag || github.ref_name }}
